@@ -33,7 +33,16 @@ CMD ["python", "-m", "pytest", "-v", "-p", "no:cacheprovider"]
 # ---------- Production: only the application code ----------
 FROM base AS production
 
-COPY app.py fitness.py ./
+# Set by the CI pipeline so every image records which release and commit it contains
+ARG APP_VERSION=dev
+ARG VCS_REF=unknown
+LABEL org.opencontainers.image.title="aceest-fitness" \
+      org.opencontainers.image.description="ACEest Fitness & Gym REST API (Flask + gunicorn)" \
+      org.opencontainers.image.source="https://github.com/2025tm93050/aceest-fitness-devops" \
+      org.opencontainers.image.version="${APP_VERSION}" \
+      org.opencontainers.image.revision="${VCS_REF}"
+
+COPY app.py fitness.py ACEest_Fitness.py ./
 RUN mkdir /app/data && chown app:app /app/data
 
 ENV ACEEST_DB=/app/data/aceest_fitness.db
@@ -43,4 +52,4 @@ EXPOSE 5000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health')" || exit 1
 
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "2", "--access-logfile", "-", "app:create_app()"]
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "2", "--access-logfile", "-", "ACEest_Fitness:app"]

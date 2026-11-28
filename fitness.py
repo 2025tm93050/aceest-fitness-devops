@@ -119,6 +119,25 @@ def average_adherence(values):
     return round(sum(values) / len(values), 1)
 
 
+def weight_progress(start_kg, current_kg, target_kg=None):
+    """Weight change so far and kg still to go to the target (None when unknown)."""
+    result = {"start": start_kg, "current": current_kg, "target": target_kg}
+    result.update(change=None, remaining=None)
+    if start_kg is None or current_kg is None:
+        return result
+    result["change"] = round(current_kg - start_kg, 1)
+    if target_kg is not None:
+        result["remaining"] = round(abs(current_kg - target_kg), 1)
+    return result
+
+
+def adherence_on_track(average, target):
+    """True when the average adherence meets the client's target (None if no target set)."""
+    if target is None:
+        return None
+    return average >= target
+
+
 def membership_status(end_date, today=None):
     """Return 'Active', 'Expired' or 'None' based on the membership end date."""
     if not end_date:

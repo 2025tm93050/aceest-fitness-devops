@@ -38,6 +38,19 @@ jobs:
       - name: Lint with flake8
         run: flake8 . --count --show-source --statistics
 
+  k8s-validate:
+    name: Validate Kubernetes manifests & scripts
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Validate manifests against the Kubernetes schema (kubeconform)
+        run: docker run --rm -v "$PWD/k8s:/k8s:ro" ghcr.io/yannh/kubeconform:latest -strict -summary /k8s
+
+      - name: Lint deployment scripts (shellcheck)
+        run: shellcheck -x --source-path=SCRIPTDIR $(git ls-files '*.sh')
+
   docker-build:
     name: Docker Image Assembly
     runs-on: ubuntu-24.04

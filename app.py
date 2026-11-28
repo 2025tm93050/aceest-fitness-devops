@@ -5,6 +5,7 @@ Business rules live in fitness.py; this module handles HTTP and storage.
 """
 
 import os
+import socket
 import sqlite3
 from datetime import date
 
@@ -13,7 +14,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 import fitness
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -177,6 +178,8 @@ def create_app(config=None):
     app.config.update(
         DATABASE=os.environ.get("ACEEST_DB", "aceest_fitness.db"),
         ADMIN_PASSWORD=os.environ.get("ACEEST_ADMIN_PASSWORD", "admin"),
+        # Deployment track (stable, canary, blue, green, variant-a, ...) set by Kubernetes
+        APP_TRACK=os.environ.get("APP_TRACK", "stable"),
     )
     if config:
         app.config.update(config)
@@ -186,6 +189,13 @@ def create_app(config=None):
     @app.before_request
     def _set_database():
         g.database = app.config["DATABASE"]
+
+    @app.after_request
+    def _add_version_headers(response):
+        # Lets load balancers, smoke tests and people see which release answered
+        response.headers["X-App-Version"] = APP_VERSION
+        response.headers["X-App-Track"] = app.config["APP_TRACK"]
+        return response
 
     app.teardown_appcontext(close_db)
 
@@ -209,6 +219,7 @@ def create_app(config=None):
             version=APP_VERSION,
             endpoints=[
                 "GET /health",
+                "GET /version",
                 "POST /login",
                 "GET /programs",
                 "GET /programs/<code>",
@@ -227,6 +238,15 @@ def create_app(config=None):
     def health():
         get_db().execute("SELECT 1")
         return jsonify(status="ok", version=APP_VERSION)
+
+    @app.get("/version")
+    def version():
+        return jsonify(
+            app="ACEest Fitness & Gym",
+            version=APP_VERSION,
+            track=app.config["APP_TRACK"],
+            pod=socket.gethostname(),
+        )
 
     @app.post("/login")
     def login():

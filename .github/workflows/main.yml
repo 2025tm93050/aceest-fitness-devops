@@ -33,7 +33,7 @@ jobs:
         run: pip install -r requirements-dev.txt
 
       - name: Compile (syntax check)
-        run: python -m py_compile app.py fitness.py tests/*.py
+        run: python -m py_compile ACEest_Fitness.py app.py fitness.py tests/*.py
 
       - name: Lint with flake8
         run: flake8 . --count --show-source --statistics
@@ -98,4 +98,4 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Run Pytest inside the container
-        run: docker run --rm "$IMAGE_NAME:test" python -m pytest -v -p no:cacheprovider --cov=app --cov=fitness --cov-report=term-missing --cov-fail-under=90
+        run: docker run --rm "$IMAGE_NAME:test" python -m pytest -v -p no:cacheprovider --cov=app --cov=fitness --cov=ACEest_Fitness --cov-report=term-missing --cov-fail-under=90

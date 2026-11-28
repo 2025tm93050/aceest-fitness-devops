@@ -25,6 +25,42 @@ class TestGeneral:
         assert client.delete("/programs").status_code == 405
 
 
+class TestVersion:
+    def test_version_endpoint(self, client):
+        from app import APP_VERSION
+
+        response = client.get("/version")
+        assert response.status_code == 200
+        body = response.get_json()
+        assert body["version"] == APP_VERSION
+        assert body["track"] == "stable"
+        assert body["pod"]  # hostname of the container / pod that answered
+
+    def test_track_comes_from_config(self, tmp_path):
+        from app import create_app
+
+        app = create_app({"DATABASE": str(tmp_path / "t.db"), "APP_TRACK": "canary"})
+        assert app.test_client().get("/version").get_json()["track"] == "canary"
+
+    def test_track_comes_from_environment(self, tmp_path, monkeypatch):
+        from app import create_app
+
+        monkeypatch.setenv("APP_TRACK", "green")
+        app = create_app({"DATABASE": str(tmp_path / "t.db")})
+        assert app.test_client().get("/version").get_json()["track"] == "green"
+
+    @pytest.mark.parametrize("path", ["/", "/health", "/programs", "/does-not-exist"])
+    def test_every_response_has_version_headers(self, client, path):
+        from app import APP_VERSION
+
+        response = client.get(path)
+        assert response.headers["X-App-Version"] == APP_VERSION
+        assert response.headers["X-App-Track"] == "stable"
+
+    def test_index_lists_version_endpoint(self, client):
+        assert "GET /version" in client.get("/").get_json()["endpoints"]
+
+
 class TestLogin:
     def test_default_admin_can_login(self, client):
         response = client.post("/login", json={"username": "admin", "password": "admin"})

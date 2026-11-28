@@ -62,7 +62,7 @@ pipeline {
 
         stage('Build (compile)') {
             steps {
-                runCommand "${env.VENV_PYTHON} -m compileall -q app.py fitness.py tests"
+                runCommand "${env.VENV_PYTHON} -m compileall -q ACEest_Fitness.py app.py fitness.py tests"
             }
         }
 
@@ -75,7 +75,7 @@ pipeline {
         stage('Unit tests') {
             steps {
                 runCommand("${env.VENV_PYTHON} -m pytest -v --junitxml=reports/junit.xml " +
-                    '--cov=app --cov=fitness --cov-report=term-missing ' +
+                    '--cov=app --cov=fitness --cov=ACEest_Fitness --cov-report=term-missing ' +
                     '--cov-report=xml:reports/coverage.xml --cov-fail-under=90')
             }
             post {

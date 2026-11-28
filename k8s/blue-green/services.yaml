@@ -1,0 +1,37 @@
+# BLUE-GREEN live service. Switching = changing the 'color' selector (k8s/scripts/blue-green.sh).
+apiVersion: v1
+kind: Service
+metadata:
+  name: aceest-bluegreen
+  namespace: aceest
+  labels:
+    app.kubernetes.io/name: aceest-fitness
+    app.kubernetes.io/part-of: aceest-cicd
+spec:
+  type: ClusterIP
+  selector:
+    app: aceest-bluegreen
+    color: blue
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+# BLUE-GREEN preview service: always points at the idle colour so it can be tested before the switch.
+apiVersion: v1
+kind: Service
+metadata:
+  name: aceest-bluegreen-preview
+  namespace: aceest
+  labels:
+    app.kubernetes.io/name: aceest-fitness
+    app.kubernetes.io/part-of: aceest-cicd
+spec:
+  type: ClusterIP
+  selector:
+    app: aceest-bluegreen
+    color: green
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

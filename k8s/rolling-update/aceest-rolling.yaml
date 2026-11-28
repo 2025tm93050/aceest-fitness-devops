@@ -1,0 +1,103 @@
+# ROLLING UPDATE: pods are replaced one by one; Jenkins updates the image on every green build. Rollback: kubectl rollout undo.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aceest-rolling
+  namespace: aceest
+  labels:
+    app.kubernetes.io/name: aceest-fitness
+    app.kubernetes.io/part-of: aceest-cicd
+    app: aceest-rolling
+  annotations:
+    kubernetes.io/change-cause: "Initial release 1.1.0"
+spec:
+  replicas: 4
+  revisionHistoryLimit: 10
+  minReadySeconds: 5
+  progressDeadlineSeconds: 90
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1        # start one new pod at a time
+      maxUnavailable: 0  # never go below 4 ready pods -> zero downtime
+  selector:
+    matchLabels:
+      app: aceest-rolling
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aceest-fitness
+        app: aceest-rolling
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: aceest
+          image: ghcr.io/2025tm93050/aceest-fitness:1.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 5000
+          env:
+            - name: APP_TRACK
+              value: rolling
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+---
+# Stable entry point for the rolling-update deployment.
+apiVersion: v1
+kind: Service
+metadata:
+  name: aceest-rolling
+  namespace: aceest
+  labels:
+    app.kubernetes.io/name: aceest-fitness
+    app.kubernetes.io/part-of: aceest-cicd
+spec:
+  type: ClusterIP
+  selector:
+    app: aceest-rolling
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

@@ -1,0 +1,96 @@
+name: Publish image to GHCR
+
+# Every release tag (v1.2.0, v1.3.0, ...) is tested inside its container and pushed to
+# ghcr.io/2025tm93050/aceest-fitness. Older releases can be (re)published with "Run workflow".
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Release tag to build and publish, for example v1.0.0"
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/2025tm93050/aceest-fitness
+
+jobs:
+  publish:
+    name: Test and push release image
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Resolve release
+        id: release
+        env:
+          REF: ${{ inputs.ref || github.ref_name }}
+        run: |
+          if ! [[ "$REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$REF' is not a release tag like v1.2.0"; exit 1
+          fi
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "version=${REF#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout release
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ steps.release.outputs.ref }}
+          fetch-depth: 0
+
+      - name: Work out image tags
+        id: tags
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          tags="$IMAGE:$VERSION,$IMAGE:${VERSION%.*}"
+          # "latest" only moves when this is the newest release, never when an old one is republished
+          newest="$(git tag --list 'v*.*.*' --sort=-v:refname | head -n 1)"
+          if [ "$newest" = "v$VERSION" ]; then tags="$tags,$IMAGE:latest"; fi
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "Image tags: $tags"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build test image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: test
+          tags: aceest-fitness:test
+          load: true
+
+      - name: Run Pytest inside the container
+        run: docker run --rm aceest-fitness:test python -m pytest -q -p no:cacheprovider
+
+      - name: Log in to GitHub Container Registry
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build and push production image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: production
+          push: true
+          tags: ${{ steps.tags.outputs.tags }}
+          build-args: |
+            APP_VERSION=${{ steps.release.outputs.version }}
+            VCS_REF=${{ steps.tags.outputs.sha }}
+          labels: |
+            org.opencontainers.image.title=aceest-fitness
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.release.outputs.version }}
+            org.opencontainers.image.revision=${{ steps.tags.outputs.sha }}
+
+      - name: Summary
+        env:
+          TAGS: ${{ steps.tags.outputs.tags }}
+        run: |
+          echo "### Published to GHCR" >> "$GITHUB_STEP_SUMMARY"
+          echo "${TAGS//,/$'\n'}" | sed 's/^/- `/; s/$/`/' >> "$GITHUB_STEP_SUMMARY"

@@ -23,3 +23,7 @@ env/
 .idea/
 Thumbs.db
 .DS_Store
+
+# SonarQube scanner and CI build output
+.scannerwork/
+dist/

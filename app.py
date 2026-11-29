@@ -14,7 +14,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 import fitness
 
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -231,6 +231,7 @@ def create_app(config=None):
                 "GET /clients/<id>/bmi",
                 "POST /clients/<id>/program",
                 "GET /clients/<id>/membership",
+                "GET /clients/<id>/summary",
                 "GET|POST /clients/<id>/progress",
                 "GET|POST /clients/<id>/workouts",
                 "GET|POST /clients/<id>/metrics",
@@ -395,6 +396,56 @@ def create_app(config=None):
             client_id=client_id,
             status=fitness.membership_status(row["membership_end"]),
             renewal_date=row["membership_end"],
+        )
+
+    @app.get("/clients/<int:client_id>/summary")
+    def client_summary(client_id):
+        """One-page client report (the web version of the desktop app's summary tab and PDF report)."""
+        row = find_client(client_id)
+        if row is None:
+            return not_found()
+        db = get_db()
+        program = fitness.get_program(row["program"]) if row["program"] else None
+        bmi = category = None
+        if row["weight"] and row["height"]:
+            bmi = fitness.calculate_bmi(row["weight"], row["height"])
+            category = fitness.bmi_category(bmi)[0]
+        adherence = [r["adherence"] for r in db.execute(
+            "SELECT adherence FROM progress WHERE client_id = ? ORDER BY id", (client_id,)
+        ).fetchall()]
+        average = fitness.average_adherence(adherence)
+        workouts = db.execute(
+            "SELECT COUNT(*) AS count, COALESCE(SUM(duration_min), 0) AS minutes, MAX(date) AS last "
+            "FROM workouts WHERE client_id = ?",
+            (client_id,),
+        ).fetchone()
+        latest = db.execute(
+            "SELECT weight FROM metrics WHERE client_id = ? AND weight IS NOT NULL "
+            "ORDER BY date DESC, id DESC LIMIT 1",
+            (client_id,),
+        ).fetchone()
+        current_weight = latest["weight"] if latest else row["weight"]
+        return jsonify(
+            client_id=client_id,
+            name=row["name"],
+            program=row["program"],
+            program_name=program["name"] if program else None,
+            calories=row["calories"],
+            bmi=bmi,
+            bmi_category=category,
+            membership_status=fitness.membership_status(row["membership_end"]),
+            progress={
+                "weeks_logged": len(adherence),
+                "average_adherence": average,
+                "target_adherence": row["target_adherence"],
+                "on_track": fitness.adherence_on_track(average, row["target_adherence"]),
+            },
+            workouts={
+                "count": workouts["count"],
+                "total_minutes": workouts["minutes"],
+                "last_workout": workouts["last"],
+            },
+            weight=fitness.weight_progress(row["weight"], current_weight, row["target_weight"]),
         )
 
     # ----- Progress -----

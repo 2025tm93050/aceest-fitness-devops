@@ -193,6 +193,57 @@ class TestClients:
         body = client.get("/clients/1/membership").get_json()
         assert body == {"client_id": 1, "status": "Expired", "renewal_date": "2000-01-01"}
 
+
+class TestClientSummary:
+    def test_summary_combines_all_client_data(self, client, sample_client):
+        client.post("/clients/1/progress", json={"week": "W1", "adherence": 80})
+        client.post("/clients/1/progress", json={"week": "W2", "adherence": 100})
+        for day, kind, minutes in [("2026-11-01", "Strength", 60), ("2026-11-03", "Cardio", 30)]:
+            client.post(
+                "/clients/1/workouts", json={"date": day, "workout_type": kind, "duration_min": minutes}
+            )
+        client.post("/clients/1/metrics", json={"date": "2026-11-02", "weight": 78.5})
+
+        response = client.get("/clients/1/summary")
+        assert response.status_code == 200
+        body = response.get_json()
+        assert body["name"] == "Arun"
+        assert body["program_name"] == "Fat Loss"
+        assert body["calories"] == 1760
+        assert body["bmi"] == 26.1 and body["bmi_category"] == "Overweight"
+        assert body["membership_status"] == "Active"
+        assert body["progress"] == {
+            "weeks_logged": 2,
+            "average_adherence": 90.0,
+            "target_adherence": 90,
+            "on_track": True,
+        }
+        assert body["workouts"] == {"count": 2, "total_minutes": 90, "last_workout": "2026-11-03"}
+        assert body["weight"] == {
+            "start": 80.0, "current": 78.5, "target": 72.0, "change": -1.5, "remaining": 6.5
+        }
+
+    def test_summary_for_minimal_client(self, client):
+        client.post("/clients", json={"name": "Priya"})
+        body = client.get("/clients/1/summary").get_json()
+        assert body["program_name"] is None
+        assert body["bmi"] is None and body["bmi_category"] is None
+        assert body["progress"]["weeks_logged"] == 0
+        assert body["progress"]["on_track"] is None
+        assert body["workouts"] == {"count": 0, "total_minutes": 0, "last_workout": None}
+        assert body["weight"]["change"] is None
+
+    def test_summary_uses_profile_weight_without_metrics(self, client, sample_client):
+        body = client.get("/clients/1/summary").get_json()
+        assert body["weight"]["current"] == 80.0
+        assert body["weight"]["change"] == 0.0
+
+    def test_summary_missing_client(self, client):
+        assert client.get("/clients/999/summary").status_code == 404
+
+    def test_index_lists_summary_endpoint(self, client):
+        assert "GET /clients/<id>/summary" in client.get("/").get_json()["endpoints"]
+
     def test_membership_missing_client(self, client):
         assert client.get("/clients/999/membership").status_code == 404
 

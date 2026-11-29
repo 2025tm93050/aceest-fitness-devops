@@ -206,6 +206,7 @@ spec:
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
       securityContext:
         runAsNonRoot: true
         runAsUser: 101
@@ -234,6 +235,11 @@ spec:
               path: /healthz
               port: http
             periodSeconds: 10
+          lifecycle:
+            # Same graceful hand-over as the app pods: keep serving until the NodePort stops routing here.
+            preStop:
+              sleep:
+                seconds: 5
           resources:
             requests:
               cpu: 25m

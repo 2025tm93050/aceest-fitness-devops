@@ -1,9 +1,29 @@
 #!/usr/bin/env bash
 # A/B TESTING demo: users are split between variant A and B, stay on their variant, and can be forced.
-# Usage: ab-test.sh [users]
+# Usage: ab-test.sh [users] | rollback | restore
+#   rollback  end the experiment: variant B's Service selects the variant A pods, so every user gets A
+#   restore   variant B's Service selects its own pods again
 # shellcheck source=common.sh
 source "$(dirname "$0")/common.sh"
 
+point_b_at() {
+    kc patch service aceest-variant-b --type merge -p "{\"spec\":{\"selector\":{\"app\":\"$1\"}}}" >/dev/null
+    sleep 2 # let every node pick up the new endpoints
+    echo "service aceest-variant-b -> pods app=$(kc get service aceest-variant-b -o jsonpath='{.spec.selector.app}')"
+}
+
+case "${1:-20}" in
+    rollback)
+        log "A/B rollback: variant B is switched off, its users are served by variant A"
+        point_b_at aceest-variant-a
+        exit 0
+        ;;
+    restore)
+        log "A/B restore: variant B serves its users again"
+        point_b_at aceest-variant-b
+        exit 0
+        ;;
+esac
 users="${1:-20}"
 
 log "1) $users different users (X-User-Id header) - the gateway splits them about 50/50"

@@ -27,6 +27,7 @@ spec:
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
       securityContext:
         runAsNonRoot: true
         runAsUser: 999
@@ -57,6 +58,12 @@ spec:
               port: http
             initialDelaySeconds: 10
             periodSeconds: 10
+          lifecycle:
+            # Keep serving for 5 s after the pod is told to stop, until every node has removed it from the
+            # Service endpoints. Without this, requests already routed here get "connection refused".
+            preStop:
+              sleep:
+                seconds: 5
           resources:
             requests:
               cpu: 50m

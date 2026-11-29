@@ -1,0 +1,74 @@
+# Jenkins configuration as code (JCasC) for the ACEest CI/CD server.
+# Loaded by scripts/lab/start-jenkins.sh; secrets come from environment variables, never from Git.
+jenkins:
+  systemMessage: "ACEest Fitness & Gym CI/CD server - configured as code from jenkins/casc.yaml"
+  numExecutors: 2
+  mode: NORMAL
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "admin"
+          name: "ACEest Admin"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - string:
+              scope: GLOBAL
+              id: "sonarqube-token"
+              description: "SonarQube project analysis token"
+              secret: "${SONAR_TOKEN}"
+          - usernamePassword:
+              scope: GLOBAL
+              id: "ghcr-credentials"
+              description: "GitHub Container Registry token (write:packages)"
+              username: "2025tm93050"
+              password: "${GHCR_TOKEN}"
+
+unclassified:
+  location:
+    url: "http://localhost:8080/"
+  sonarGlobalConfiguration:
+    buildWrapperEnabled: true
+    installations:
+      - name: "sonarqube"
+        serverUrl: "http://localhost:9000"
+        credentialsId: "sonarqube-token"
+
+jobs:
+  - script: |
+      pipelineJob('aceest-fitness-cicd') {
+        displayName('ACEest Fitness CI/CD')
+        description('Lint, unit tests, SonarQube quality gate, versioned build artifact, Docker image, ' +
+                    'tests inside the container, push to GHCR and a rolling update on Kubernetes ' +
+                    '(automatic rollback). Polls GitHub every 2 minutes.')
+        properties {
+          pipelineTriggers {
+            triggers {
+              pollSCM {
+                scmpoll_spec('H/2 * * * *')
+              }
+            }
+          }
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote {
+                  url('https://github.com/2025tm93050/aceest-fitness-devops.git')
+                }
+                branch('*/main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(true)
+          }
+        }
+      }

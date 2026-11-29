@@ -17,3 +17,11 @@ Jenkinsfile
 README.md
 Dockerfile
 .dockerignore
+reports
+dist
+.sonar-home
+.scannerwork
+sonar-project.properties
+k8s
+jenkins
+scripts

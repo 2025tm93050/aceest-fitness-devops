@@ -1,0 +1,8 @@
+# Everything for the ACEest Fitness deployment strategies lives in one namespace.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: aceest
+  labels:
+    app.kubernetes.io/part-of: aceest-cicd
+    pod-security.kubernetes.io/enforce: restricted

@@ -41,6 +41,8 @@ pipeline {
                 cleanWs()
                 checkout scm
                 script {
+                    // An explicit "checkout scm" does not fill env.GIT_COMMIT (only the default checkout does)
+                    env.GIT_COMMIT = sh(script: 'git rev-parse HEAD', returnStdout: true).trim()
                     env.GIT_SHORT = sh(script: 'git rev-parse --short HEAD', returnStdout: true).trim()
                     env.APP_VERSION = sh(script: '''grep -oP '^APP_VERSION = "\\K[^"]+' app.py''',
                                          returnStdout: true).trim()

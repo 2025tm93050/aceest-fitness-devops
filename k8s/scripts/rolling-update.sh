@@ -23,8 +23,12 @@ if ! kc get deployment aceest-gateway >/dev/null 2>&1; then
 fi
 
 log "Rolling update: $(image_of "$deployment") -> $image"
-kc annotate deployment/"$deployment" kubernetes.io/change-cause="$cause" --overwrite >/dev/null
-kc set image deployment/"$deployment" aceest="$image"
+# New image and change-cause in one patch, so the reason is recorded on the new revision only
+patch="$(jq -n --arg image "$image" --arg cause "$cause" '{
+    metadata: {annotations: {"kubernetes.io/change-cause": $cause}},
+    spec: {template: {spec: {containers: [{name: "aceest", image: $image}]}}}
+}')"
+kc patch deployment/"$deployment" -p "$patch"
 
 if ! kc rollout status deployment/"$deployment" --timeout=150s; then
     log "Rollout FAILED - rolling back to the last stable revision"

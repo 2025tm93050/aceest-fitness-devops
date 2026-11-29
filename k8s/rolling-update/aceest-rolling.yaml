@@ -65,9 +65,11 @@ spec:
             requests:
               cpu: 50m
               memory: 96Mi
+              ephemeral-storage: 64Mi
             limits:
               cpu: 500m
               memory: 256Mi
+              ephemeral-storage: 256Mi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -80,9 +82,11 @@ spec:
               mountPath: /tmp
       volumes:
         - name: data
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: 128Mi
         - name: tmp
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: 64Mi
 ---
 # Stable entry point for the rolling-update deployment.
 apiVersion: v1

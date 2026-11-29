@@ -174,7 +174,10 @@ def not_found(what="Client"):
 
 # ---------- APPLICATION FACTORY ----------
 def create_app(config=None):
-    app = Flask(__name__)
+    # CSRF protection (SonarQube python:S4502) is not needed: CSRF abuses a victim's browser cookies,
+    # and this stateless JSON API sets no cookies and keeps no sessions, so a forged cross-site
+    # request carries no extra rights. Access control belongs in front of the API (gateway).
+    app = Flask(__name__)  # NOSONAR
     app.config.update(
         DATABASE=os.environ.get("ACEEST_DB", "aceest_fitness.db"),
         ADMIN_PASSWORD=os.environ.get("ACEEST_ADMIN_PASSWORD", "admin"),

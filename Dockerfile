@@ -24,6 +24,8 @@ COPY requirements-dev.txt .
 RUN pip install -r requirements-dev.txt
 
 COPY . .
+# Copied files keep the build machine's permissions; make sure the non-root user can read them all
+RUN chmod -R a+rX /app
 # /app is read-only for the non-root user, so keep coverage data in /tmp
 ENV COVERAGE_FILE=/tmp/.coverage
 USER app
@@ -42,7 +44,7 @@ LABEL org.opencontainers.image.title="aceest-fitness" \
       org.opencontainers.image.version="${APP_VERSION}" \
       org.opencontainers.image.revision="${VCS_REF}"
 
-COPY app.py fitness.py ACEest_Fitness.py ./
+COPY --chmod=0644 app.py fitness.py ACEest_Fitness.py ./
 RUN mkdir /app/data && chown app:app /app/data
 
 ENV ACEEST_DB=/app/data/aceest_fitness.db
